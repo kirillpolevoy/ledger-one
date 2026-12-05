@@ -20,19 +20,23 @@ RECONCILE_WINDOW_BUFFER_DAYS = 2
 
 def _warn_on_stale_balances(accounts, now=None):
     now = now or datetime.now(timezone.utc)
-    stale = []
+    stale_count = 0
+    oldest_age = timedelta()
     for acct in accounts:
         bd = acct.get("balance_date")
         if not bd:
             continue
         age = now - datetime.fromisoformat(bd)
         if age > STALE_BALANCE_THRESHOLD:
-            stale.append(acct["name"])
-            log.warning(
-                "Stale balance for %s (%s): %.1fh old — SimpleFIN may be serving cached data",
-                acct["name"], acct.get("institution") or "?", age.total_seconds() / 3600,
-            )
-    return stale
+            stale_count += 1
+            oldest_age = max(oldest_age, age)
+    if stale_count:
+        log.warning(
+            "Stale balances on %d account(s); oldest %.1fh old. "
+            "SimpleFIN may be serving cached data.",
+            stale_count, oldest_age.total_seconds() / 3600,
+        )
+    return stale_count
 
 
 def _classify_txns(raw_txns, existing):
@@ -163,7 +167,7 @@ def run_pull(
     accounts, raw_txns, errors = simplefin_fetcher(access_url, days)
     for err in errors:
         log.warning("SimpleFIN error: %s", err)
-    stale_accounts = _warn_on_stale_balances(accounts)
+    stale_account_count = _warn_on_stale_balances(accounts)
 
     for tx in raw_txns:
         tx["merchant_pattern"] = normalize_merchant(tx["description"])
@@ -286,7 +290,7 @@ def run_pull(
         "upserted": inserted + updated,
         "dry_run": dry_run,
         "errors": errors,
-        "stale_accounts": stale_accounts,
+        "stale_account_count": stale_account_count,
     }
     log.info("pull stats: %s", stats)
     return stats

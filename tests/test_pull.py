@@ -84,7 +84,7 @@ def test_pull_end_to_end_learned_cache_hit(db, tmp_path):
         "FROM transactions WHERE id='tx1'"
     ).fetchone()
     assert row == ("Coffee", "starbucks", "learned", False)
-    assert stats["stale_accounts"] == []
+    assert stats["stale_account_count"] == 0
 
 
 def test_pull_inserts_pending_then_transitions_to_posted_preserving_category(db, tmp_path):
@@ -348,17 +348,22 @@ def test_pull_skips_reconciliation_on_empty_feed(db, tmp_path):
     assert db.execute("SELECT pending FROM transactions WHERE id='p1'").fetchone() == (True,)
 
 
-def test_warn_on_stale_balances_flags_old_accounts(caplog):
+def test_warn_on_stale_balances_counts_old_accounts_without_labels(caplog):
     now = datetime(2026, 4, 18, 18, 0, tzinfo=timezone.utc)
     accounts = [
-        {"name": "Chase CC", "institution": "Chase", "balance_date": "2026-04-16T13:00:00+00:00"},  # 53h stale
-        {"name": "First Am", "institution": "First American Bank", "balance_date": "2026-04-18T06:00:00+00:00"},  # 12h fresh
-        {"name": "Unknown", "institution": None, "balance_date": None},  # no date — skipped
+        {"name": "Fixture card 2468", "institution": "Example Bank",
+         "balance_date": (now - timedelta(hours=53)).isoformat()},
+        {"name": "Fixture checking 9753", "institution": "Another Bank",
+         "balance_date": (now - timedelta(hours=37)).isoformat()},
+        {"balance_date": (now - timedelta(hours=36)).isoformat()},
+        {"balance_date": None},
     ]
     with caplog.at_level(logging.WARNING, logger="ledger_one.pull"):
-        stale = _warn_on_stale_balances(accounts, now=now)
-    assert stale == ["Chase CC"]
-    assert any("Chase CC" in r.message and "53.0h" in r.message for r in caplog.records)
+        count = _warn_on_stale_balances(accounts, now=now)
+    assert count == 2
+    assert "2 account(s); oldest 53.0h old" in caplog.text
+    for private_value in ("2468", "9753", "Example Bank", "Another Bank"):
+        assert private_value not in caplog.text
 
 
 def test_classify_txns_buckets_correctly():

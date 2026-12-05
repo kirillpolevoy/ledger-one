@@ -43,10 +43,11 @@ For US East Chase, SimpleFIN refresh has been observed around 13:00 UTC; 18:00 U
 The pull script exits **non-zero** (GitHub Actions run goes red) when:
 - Required env vars are missing (`SIMPLEFIN_ACCESS_URL`, `DATABASE_URL`, `ANTHROPIC_API_KEY`).
 - The `SIMPLEFIN_ACCESS_URL` fails validation (not HTTPS, or host doesn't match `*.simplefin.org`).
-- An account's `balance_date` is more than 36h behind `now()` — this is how silent SimpleFIN bank-connection staleness gets surfaced, since `errors: []` in the payload does **not** guarantee the bank connection is healthy. Re-authenticate the flagged bank at [bridge.simplefin.org](https://beta-bridge.simplefin.org).
+- An account's `balance_date` is more than 36h behind `now()` — this is how silent SimpleFIN bank-connection staleness gets surfaced, since `errors: []` in the payload does **not** guarantee the bank connection is healthy. Check which connection is stale and re-authenticate it at [bridge.simplefin.org](https://beta-bridge.simplefin.org).
 
-Expected successful run output ends with a one-line `Pull complete: {...stats...}`. Full key set: `accounts`, `transactions_fetched`, `pending_inserts`, `posted_inserts`, `pending_to_posted_transitions`, `duplicate_pending_suspects`, `pendings_dropped`, `override_matches`, `learned_matches`, `ai_calls`, `upserted`, `dry_run`, `errors`, `stale_accounts`.
+Expected successful run output ends with a one-line `Pull complete: {...stats...}`. Full key set: `accounts`, `transactions_fetched`, `pending_inserts`, `posted_inserts`, `pending_to_posted_transitions`, `duplicate_pending_suspects`, `pendings_dropped`, `override_matches`, `learned_matches`, `ai_calls`, `upserted`, `dry_run`, `errors`, `stale_account_count`.
 
+- Freshness diagnostics report only the stale-account count and oldest age, not account labels.
 - `pendings_dropped` counts stale pendings deleted by feed-absence reconciliation; each dropped row (date, description, amount, id) is logged just above the stats line. Nonzero values are routine.
 - If `duplicate_pending_suspects > 0`, Chase (or another bank) may be re-issuing transaction IDs on pending→posted — see the upsert design note in the README.
 - Reconciliation is skipped (with a log line saying why) when the feed is empty or SimpleFIN reported errors — absence can't be trusted on incomplete data.
