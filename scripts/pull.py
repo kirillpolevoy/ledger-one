@@ -45,9 +45,9 @@ def main():
     print("Pull complete:", stats)
     if stats["errors"]:
         print("SimpleFIN reported errors:", stats["errors"])
-    if stats["stale_accounts"]:
+    if stats["stale_account_count"]:
         print(
-            f"Stale balance_date on accounts: {stats['stale_accounts']}. "
+            f"Stale balance_date on {stats['stale_account_count']} account(s). "
             "SimpleFIN likely serving cached data — check the Bridge UI.",
             file=sys.stderr,
         )
